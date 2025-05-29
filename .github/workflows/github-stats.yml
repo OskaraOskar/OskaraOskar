@@ -1,0 +1,233 @@
+name: Generate README Assets
+
+on:
+  schedule:
+    - cron: "0 0 * * *" # Daily at midnight UTC
+  workflow_dispatch:
+  push:
+    branches: ["master", "main"]
+
+permissions:
+  contents: write
+
+jobs:
+  generate-snake:
+    name: Generate Snake Contribution Graph
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Generate Snake SVG
+        uses: Platane/snk@v3
+        with:
+          github_user_name: OskaraOskar
+          outputs: dist/github-contribution-grid-snake.svg
+
+      - name: Upload Snake Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: snake
+          path: dist/github-contribution-grid-snake.svg
+
+  metrics-calendar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Generate Calendar Metrics
+        uses: lowlighter/metrics@latest
+        with:
+          token: ${{ secrets.GH_STATS_TOKEN }}
+          user: OskaraOskar
+          filename: metrics.calendar.svg
+          template: classic
+          base: ""
+          plugin_calendar: yes
+          plugin_calendar_limit: 1
+          output_action: commit
+          committer_branch: output
+          committer_message: "Update calendar metrics"
+
+      - name: Download generated file for artifacts
+        run: |
+          mkdir -p dist
+          # The file is committed to the output branch, but we also want it for artifacts
+          # We'll download it from the branch that was just updated
+          curl -H "Authorization: token ${{ secrets.GITHUB_TOKEN }}" \
+               -H "Accept: application/vnd.github.v3.raw" \
+               -o dist/metrics.calendar.svg \
+               "https://api.github.com/repos/OskaraOskar/OskaraOskar/contents/metrics.calendar.svg?ref=output" || \
+          # Fallback: if the file doesn't exist yet, create a placeholder
+          cp dist/metrics.calendar.svg dist/metrics.calendar.svg 2>/dev/null || echo "<!-- Calendar metrics placeholder -->" > dist/metrics.calendar.svg
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: metrics-calendar
+          path: dist/metrics.calendar.svg
+
+  metrics-habits:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Generate Isometric Calendar Metrics
+        uses: lowlighter/metrics@latest
+        with:
+          token: ${{ secrets.GH_STATS_TOKEN }}
+          user: OskaraOskar
+          filename: metrics.isocalendar.svg
+          base: ""
+          plugin_habits: yes
+          plugin_habits_facts: yes
+          plugin_habits_charts: yes
+          plugin_habits_charts_type: graph
+          config_timezone: Europe/Stockholm
+          output_action: commit
+          committer_branch: output
+          committer_message: "Update isocalendar metrics"
+
+      - name: Download generated file for artifacts
+        run: |
+          mkdir -p dist
+          curl -H "Authorization: token ${{ secrets.GITHUB_TOKEN }}" \
+               -H "Accept: application/vnd.github.v3.raw" \
+               -o dist/metrics.isocalendar.svg \
+               "https://api.github.com/repos/OskaraOskar/OskaraOskar/contents/metrics.isocalendar.svg?ref=output" || \
+          echo "<!-- Isocalendar metrics placeholder -->" > dist/metrics.isocalendar.svg
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: metrics-isocalendar
+          path: dist/metrics.isocalendar.svg
+
+  metrics-skyline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    continue-on-error: true
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Generate Skyline Metrics
+        uses: lowlighter/metrics@latest
+        with:
+          token: ${{ secrets.GH_STATS_TOKEN }}
+          user: OskaraOskar
+          filename: metrics.skyline.svg
+          template: classic
+          base: ""
+          plugin_skyline: yes
+          plugin_skyline_frames: 120
+          plugin_skyline_quality: 0.5
+          plugin_skyline_settings: |
+            {
+              "url": "https://honzaap.github.io/GithubCity/?name=OskaraOskar&year=2025",
+              "ready": "[...document.querySelectorAll('.display-info span')].map(span => span.innerText).includes('OskaraOskar')",
+              "wait": 4,
+              "hide": ".github-corner, .footer-link, .buttons-options, .mobile-rotate, .display-info span:first-child"
+            }          
+          output_action: commit
+          committer_branch: output
+          committer_message: "Update skyline metrics"
+
+      - name: Download generated file for artifacts
+        run: |
+          mkdir -p dist
+          curl -H "Authorization: token ${{ secrets.GITHUB_TOKEN }}" \
+               -H "Accept: application/vnd.github.v3.raw" \
+               -o dist/metrics.skyline.svg \
+               "https://api.github.com/repos/OskaraOskar/OskaraOskar/contents/metrics.skyline.svg?ref=output" || \
+          echo "<!-- Skyline metrics placeholder -->" > dist/metrics.skyline.svg
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: metrics-skyline
+          path: dist/metrics.skyline.svg
+
+  metrics-user:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Generate User Metrics
+        uses: lowlighter/metrics@latest
+        with:
+          token: ${{ secrets.GH_STATS_TOKEN }}
+          user: OskaraOskar
+          filename: metrics.user.svg
+          template: classic
+          base: header, activity, repositories, metadata
+          output_action: commit
+          committer_branch: output
+          committer_message: "Update user metrics"
+
+      - name: Download generated file for artifacts
+        run: |
+          mkdir -p dist
+          curl -H "Authorization: token ${{ secrets.GITHUB_TOKEN }}" \
+               -H "Accept: application/vnd.github.v3.raw" \
+               -o dist/metrics.user.svg \
+               "https://api.github.com/repos/OskaraOskar/OskaraOskar/contents/metrics.user.svg?ref=output" || \
+          echo "<!-- User metrics placeholder -->" > dist/metrics.user.svg
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: metrics-user
+          path: dist/metrics.user.svg
+
+  external-stats:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Create Output Directory
+        run: mkdir -p dist
+
+      - name: Fetch GitHub Readme Stats SVGs
+        run: |
+          curl -L "https://github-readme-stats-red-eight-40.vercel.app/api?username=OskaraOskar&show_icons=true&theme=radical&count_private=true&include_all_commits=true" -o dist/github-readme-stats.svg
+          curl -L "https://github-readme-stats-red-eight-40.vercel.app/api/top-langs/?username=OskaraOskar&layout=compact&theme=radical&count_private=true" -o dist/github-top-langs.svg
+          curl -L "https://github-readme-streak-stats.herokuapp.com/?user=OskaraOskar&theme=radical&hide_border=true" -o dist/github-streak-stats.svg
+
+      - name: Upload External Stats
+        uses: actions/upload-artifact@v4
+        with:
+          name: external-stats
+          path: dist/*.svg
+
+  deploy-assets:
+    name: Deploy All Generated Assets
+    runs-on: ubuntu-latest
+    needs:
+      - generate-snake
+      - metrics-calendar
+      - metrics-habits
+      - metrics-skyline
+      - metrics-user
+      - external-stats
+    steps:
+      - name: Download All Artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+
+      - name: Flatten Directory
+        run: |
+          mkdir flat
+          find dist -type f -exec cp {} flat/ \;
+
+      - name: Deploy to Output Branch
+        uses: crazy-max/ghaction-github-pages@v4
+        with:
+          target_branch: output
+          build_dir: flat
+          commit_message: "Deploy all GitHub visual assets"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
