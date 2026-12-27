@@ -1,0 +1,57 @@
+name: Refresh activity SVGs
+
+on:
+  schedule:
+    - cron: "15 1 * * *"
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/activity/activity.mjs"
+      - ".github/activity/activity-glyphs.json"
+      - ".github/workflows/activity.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  refresh-activity:
+    name: Refresh activity SVGs
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out main
+        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
+        with:
+          fetch-depth: 1
+
+      - name: Require private contribution token
+        env:
+          GH_STATS_TOKEN: ${{ secrets.GH_STATS_TOKEN }}
+        run: |
+          if [ -z "${GH_STATS_TOKEN}" ]; then
+            echo "::error::GH_STATS_TOKEN is required to generate the activity SVGs."
+            exit 1
+          fi
+
+      - name: Generate activity SVGs
+        env:
+          GH_STATS_TOKEN: ${{ secrets.GH_STATS_TOKEN }}
+          GITHUB_REPOSITORY_OWNER: ${{ github.repository_owner }}
+        run: node .github/activity/activity.mjs --out /tmp/activity-out
+
+      - name: Publish single orphan commit to output branch
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          cd /tmp/activity-out
+          git init -b output
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add activity-dark.svg activity-light.svg activity-mobile-dark.svg activity-mobile-light.svg
+          git commit -m "chore: refresh activity"
+          git remote add origin "https://github.com/${REPO}.git"
+          AUTH_HEADER="AUTHORIZATION: basic $(printf 'x-access-token:%s' "${GITHUB_TOKEN}" | base64 -w 0)"
+          git -c "http.https://github.com/.extraheader=${AUTH_HEADER}" push --force origin HEAD:output
